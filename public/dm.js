@@ -246,7 +246,7 @@
 	async function onlineSettings () {
 		const c = await fetch("/api/settings/online").then(r => r.json());
 		const srv = h("input", {value: c.server || "", placeholder: "https://dnd-tactics-sessions.<your-name>.workers.dev"});
-		const page = h("input", {value: c.playPage || "", placeholder: "https://<you>.github.io/dnd-tactics/play/"});
+		const page = h("input", {value: c.playPage || "", placeholder: "https://<you>.github.io/behold/play/"});
 		// not a password field: the browser would fill it with the DM's saved login (and the e-mail with the user name)
 		const key = h("input", {value: c.createKey || "", placeholder: "only if your server has a CREATE_KEY", type: "text", class: "secret", autocomplete: "off", spellcheck: "false", "data-lpignore": "true", "data-1p-ignore": "true"});
 		const res = h("div", {class: "note"});

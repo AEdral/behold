@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Behold: starts the DM's server. For Android (Termux), Linux and macOS; on Windows use start.bat.
 #   bash start.sh            (PORT=3001 bash start.sh for another port)
-# On Android: install Termux, then in Termux:  pkg install git && git clone <repo> && cd dnd-tactics && bash start.sh
+# On Android: install Termux, then in Termux:  pkg install git && git clone <repo> && cd behold && bash start.sh
 cd "$(dirname "$0")" || exit 1
 
 TERMUX=0

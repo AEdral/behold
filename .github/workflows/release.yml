@@ -2,7 +2,7 @@ name: Release
 
 # A tag v* (e.g. v0.16.0) publishes:
 #   1. the container image on GHCR (:v0.16.0, :0.16.0, :latest), amd64 + arm64
-#   2. the Helm chart on GHCR (oci://ghcr.io/<owner>/dnd-tactics/dnd-tactics --version 0.16.0)
+#   2. the Helm chart on GHCR (oci://ghcr.io/<owner>/<repo>/dnd-tactics --version 0.16.0)
 #   3. the online session server on Cloudflare Workers (only when the CLOUDFLARE_* secrets are set: docs/online.md)
 #   4. on GitHub Pages: the project page and the players' page of online games (/play/), for the latest release
 on:

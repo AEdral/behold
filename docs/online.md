@@ -48,7 +48,7 @@ server is open to everyone, the app tells you to write its address under *Advanc
 
 ```json
 {"servers": [
-	{"name": "AEdral", "url": "https://dnd-tactics-sessions.aedral.workers.dev", "playPage": "https://aedral.github.io/dnd-tactics/play/"},
+	{"name": "AEdral", "url": "https://dnd-tactics-sessions.aedral.workers.dev", "playPage": "https://aedral.github.io/behold/play/"},
 	{"name": "Marco",  "url": "https://dnd-tactics-sessions.marco.workers.dev"}
 ]}
 ```
@@ -96,12 +96,12 @@ For a fork of the repository on your GitHub account (about 10 minutes, once):
 4. **API token**: top right → *My Profile* → *API Tokens* → *Create Token* → template **Edit Cloudflare Workers** →
    *Use template* → *Account Resources*: your account (and *All zones*) → *Continue to summary* → *Create Token*.
    Copy it: it is shown once.
-5. On GitHub: **`<you>/dnd-tactics` → Settings → Secrets and variables → Actions → New repository secret**, twice:
+5. On GitHub: **`<you>/behold` → Settings → Secrets and variables → Actions → New repository secret**, twice:
    `CLOUDFLARE_API_TOKEN` = the token, `CLOUDFLARE_ACCOUNT_ID` = the account ID.
 6. **Settings → Pages → Source: GitHub Actions** (for the players' page).
 7. Push a tag: `git tag v1.0.0 && git push origin v1.0.0`. The *Release* workflow deploys the session server (job
    **sessions**; its summary shows the address) and the players' page (job **pages**:
-   `https://<you>.github.io/dnd-tactics/play/`).
+   `https://<you>.github.io/behold/play/`).
 8. In the app: *Online play → Advanced*: session server and players' page = those two addresses → *Save*. Or put
    them in your `servers.json` (first line), so every copy of your fork offers your server.
 

@@ -1,6 +1,6 @@
 {
 	"_about": "The public session servers this copy of Behold offers under Online play -> Ask for access. The first one is the default. In your own copy you can change, add or remove them (an empty list is fine: then the DM writes an address). How to make a server: docs/online.md.",
 	"servers": [
-		{"name": "AEdral", "url": "https://dnd-tactics-sessions.aedral.workers.dev", "playPage": "https://aedral.github.io/dnd-tactics/play/"}
+		{"name": "AEdral", "url": "https://dnd-tactics-sessions.aedral.workers.dev", "playPage": "https://aedral.github.io/behold/play/"}
 	]
 }

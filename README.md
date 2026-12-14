@@ -1,6 +1,6 @@
 # Behold
 
-*(formerly D&D Tactics; the repository, the container image and the Helm chart keep the name `dnd-tactics`)*
+*(formerly D&D Tactics; the repository was `dnd-tactics` until v0.50, the Helm chart and the container keep that name)*
 
 Turn-based tactical combat with the D&D 5e (2014) rules, in the style of Baldur's Gate, played in the browser.
 Rules data (monsters, spells, items, classes) comes from [5etools](https://5e.tools); characters come from the
@@ -10,11 +10,11 @@ Rules data (monsters, spells, items, classes) comes from [5etools](https://5e.to
 
 | | |
 |---|---|
-| Project page (latest release) | https://aedral.github.io/dnd-tactics/ |
-| Players' page of online games | https://aedral.github.io/dnd-tactics/play/ |
+| Project page (latest release) | https://aedral.github.io/behold/ |
+| Players' page of online games | https://aedral.github.io/behold/play/ |
 | Online session server | Cloudflare Worker `dnd-tactics-sessions` (`worker/`, see [docs/online.md](docs/online.md)) |
-| Container image | `ghcr.io/aedral/dnd-tactics` (`:vX.Y.Z`, `:X.Y.Z`, `:latest`; amd64 + arm64) |
-| Helm chart | `oci://ghcr.io/aedral/dnd-tactics/dnd-tactics` |
+| Container image | `ghcr.io/aedral/behold` (`:vX.Y.Z`, `:X.Y.Z`, `:latest`; amd64 + arm64) |
+| Helm chart | `oci://ghcr.io/aedral/behold/dnd-tactics` |
 | Docker Compose | http://localhost:3080 |
 | Node | http://localhost:3000 |
 
@@ -23,7 +23,7 @@ Rules data (monsters, spells, items, classes) comes from [5etools](https://5e.to
 With Docker (everything the game saves goes into the `/data` volume):
 
 ```bash
-docker run -d --name dnd-tactics -p 3080:80 -v dnd-tactics-data:/data ghcr.io/aedral/dnd-tactics:latest
+docker run -d --name dnd-tactics -p 3080:80 -v dnd-tactics-data:/data ghcr.io/aedral/behold:latest
 # or, from this folder:
 docker compose up --build        # http://localhost:3080, data in ./data
 ```
@@ -31,7 +31,7 @@ docker compose up --build        # http://localhost:3080, data in ./data
 On Kubernetes:
 
 ```bash
-helm install dnd-tactics oci://ghcr.io/aedral/dnd-tactics/dnd-tactics --version <X.Y.Z>
+helm install dnd-tactics oci://ghcr.io/aedral/behold/dnd-tactics --version <X.Y.Z>
 kubectl port-forward svc/dnd-tactics 3080:80
 ```
 
@@ -60,8 +60,8 @@ git push origin v0.16.0
 
 GitHub Pages can't run the game (it needs the Node server): it shows the project page with the install commands of the
 latest release. One-time setup: **Settings → Pages → Source: GitHub Actions** (if the first run fails with *Get Pages site
-failed*, set it and re-run the workflow); to pull without logging in, make the two GHCR packages (`dnd-tactics` and
-`dnd-tactics/dnd-tactics`) public in their *Package settings*. Method: [docs/repo-org.md](docs/repo-org.md).
+failed*, set it and re-run the workflow); to pull without logging in, make the two GHCR packages (`behold` and
+`behold/dnd-tactics`) public in their *Package settings*. Method: [docs/repo-org.md](docs/repo-org.md).
 
 ## Online games
 
@@ -85,18 +85,18 @@ The DM's server also runs on an Android phone, with **Termux** (a free Linux ter
 2. In Termux:
    ```bash
    pkg update && pkg install -y git
-   git clone https://github.com/AEdral/dnd-tactics.git
-   cd dnd-tactics
+   git clone https://github.com/AEdral/behold.git
+   cd behold
    bash start.sh
    ```
    The first time `start.sh` installs Node.js; then it starts the server, keeps it running with the screen off
-   (wake lock) and opens the browser on `http://localhost:3000`. Next times: `cd dnd-tactics && bash start.sh`
+   (wake lock) and opens the browser on `http://localhost:3000`. Next times: `cd behold && bash start.sh`
    (`git pull` first to update). Stop it with CTRL + C (the CTRL key is above the keyboard).
 3. Players: on the same Wi-Fi, or connected to the **phone's hotspot**, with the address `start.sh` prints
    (`http://<phone-ip>:3000`); from anywhere with the **Online** games (Cloudflare session server).
 
-The art pack is not in the repository: copy its images into `dnd-tactics/assets` on the phone (e.g. with
-`termux-setup-storage` and `cp -r ~/storage/downloads/assets ~/dnd-tactics/`), or play with the plain tokens.
+The art pack is not in the repository: copy its images into `behold/assets` on the phone (e.g. with
+`termux-setup-storage` and `cp -r ~/storage/downloads/assets ~/behold/`), or play with the plain tokens.
 If the players' address is not shown (recent Android versions hide it from apps), read the phone's IP in
 *Settings → Wi-Fi → network details* and start with `LAN_IP=<that ip> bash start.sh`.
 `start.sh` works on Linux and macOS too.
@@ -125,7 +125,7 @@ them in the `assets/` folder (any sub-folders; `assets/` is git-ignored).
 1. From the live gallery / *Tokens* download the creature token packs you want (e.g. humanoids, undead, beasts, celestials),
    and from *Mapmaking* the textures and props (grass, dirt, stone floors, water, wood planks, trees, rocks, pillars,
    sarcophagi, crates, rubble, bushes, doors, stairs).
-2. Unzip them into `dnd-tactics/assets/` and restart the server (it prints how many images it found).
+2. Unzip them into `behold/assets/` and restart the server (it prints how many images it found).
 
 Monsters, summons and pre-generated heroes get the token whose file name matches their name, using the FA naming
 (`Goblin_Fighter_D1_Sword_Shield`, `Owlbear_A1_Large_Scale130`...): the creature name, its weapons (a goblin with a scimitar

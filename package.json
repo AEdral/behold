@@ -1,6 +1,6 @@
 {
   "name": "dnd-tactics",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "description": "Turn-based D&D 5e (2014) tactical combat in the browser, with DM and player access, using the 5etools data",
   "main": "server.js",
   "scripts": {
