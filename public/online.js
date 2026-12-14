@@ -124,7 +124,8 @@
 	}
 	async function playerLink (s) {
 		const c = await settings();
-		const page = c.playPage;
+		// the repository was renamed dnd-tactics -> behold: the old GitHub Pages address gives 404
+		const page = (c.playPage || "").replace(/^(https:\/\/aedral\.github\.io)\/dnd-tactics\//i, "$1/behold/");
 		if (!page) { const m = "No players' page is set: Online play, Advanced, Players' page"; if (window.UI && UI.toast) UI.toast(m); throw new Error(m); }
 		return `${page}${page.includes("?") ? "&" : "?"}srv=${encodeURIComponent(s.server)}&s=${s.id}&k=${s.invite}`;
 	}
