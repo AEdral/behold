@@ -146,3 +146,11 @@ body.mapsed { background: radial-gradient(1200px 700px at 50% 40%, #1d1712, #0c0
 .mangle input[type=range] { flex: 1; padding: 0; accent-color: var(--gold); }
 .mangle input[type=number] { width: 72px; flex: none; }
 .mangle span { color: var(--muted); font-size: 12px; }
+
+/* paths and areas */
+.skinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.skind { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--text); cursor: pointer; transition: border-color .12s; }
+.skind b { font-size: 12px; font-weight: 600; }
+.skind small { font-size: 10px; color: var(--muted); line-height: 1.3; }
+.skind:hover { border-color: rgba(215,165,72,.5); }
+.skind.on { border-color: var(--gold); background: rgba(215,165,72,.14); box-shadow: 0 0 0 1px rgba(215,165,72,.3); }

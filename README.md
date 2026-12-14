@@ -407,6 +407,15 @@ picture or playing does not repaint it; while you paint terrain the editor shows
 - *Terrain* paints what the rules use: floor, dirt, wooden floor, wall, door, shallow water (difficult), deep water (blocks),
   rubble, brush, stairs (difficult), tree (blocks, half cover), pillar/boulder (blocks movement and sight), crate/coffin/low wall
   (half cover). Brush 1×1, 3×3, 5×5; Shift+drag fills a rectangle; Alt+click fills an area.
+- *Shapes* folder: *Path* (key T) and *Area* (key Z), in the spirit of Canvas of Kings: click the points of a line (double-click or Enter
+  to finish) or of an outline (click the first point to close it) and the squares fill themselves, with random details.
+  Paths: road, river (shallow banks, deep middle), stream, wall with towers (a tower every N squares), low wall / fence,
+  line of trees, hedge, corridor. Areas: forest (trees in clumps with glades), thicket, lake (shallow shore), marsh,
+  rubble field, rocky ground, field / clearing, building (walls, wooden, stone or earth floor, a door on the longest side,
+  furniture along the walls) and cave room. Width, density and tower spacing are set on the right. The shapes stay on the
+  map: select one to drag its points, click its line to add a point, Alt+click a point to remove it, change its kind or
+  settings, *Reroll* the random details, *Delete* it (what was under it comes back) or *Keep as painted* (the squares stay,
+  the shape goes). Squares painted by hand over a shape stay as painted.
 - *Pictures* places any image of the `assets` folder on the map (furniture, statues, trees… from map packs): only decoration,
   what blocks is the terrain under it. Move / edit: drag, Q/E rotate, +/- size, Del delete.
 - *Party start* marks where the heroes appear. Look (dungeon stone or outdoor grass), light (bright or darkness), size up to 80×80.
@@ -475,6 +484,7 @@ public/home.css      start page, DM home (dm.html / dm.js), campaign page for pl
 public/              browser client (canvas top-down map); maprender.js draws maps for the game and the editors
 public/touch.js      touch on the map canvases (pan, pinch-zoom, tap, drag) for phones and tablets
 public/maps.*        map editor          public/dungeons.*   dungeon board, managers, fight manager
+public/mapshapes.js  paths and areas of the map editor (roads, rivers, walls, forests, lakes, buildings)
 lib/dungeon.js       the party's status saved in a dungeon, rests on the board
 public/characters.html + public/cs5e/   character builder: files of the 5etools Characters extension
                      (store-web.js, ui-app-web.js, main-web.js replace its Chrome-only parts)

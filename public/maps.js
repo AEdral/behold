@@ -11,7 +11,10 @@
 	let layer = null; let propImgs = {};
 	let view = {s: 32, ox: 20, oy: 20};
 	const ed = {tool: "brush", folder: "paint", t: ".", brush: 1, shape: "square", density: .25, sel: -1, palette: null, hover: null, drag: null, undo: [], redo: [],
-		wallMode: "straight", roomFloor: true, asset: null, assetDir: "", assetGap: 1, assetRotMode: "steps", assetAngle: 0, assetScale: 1, assetJitter: 0, assetSnap: true};
+		wallMode: "straight", roomFloor: true, asset: null, assetDir: "", assetGap: 1, assetRotMode: "steps", assetAngle: 0, assetScale: 1, assetJitter: 0, assetSnap: true,
+		// paths and areas (in the spirit of Canvas of Kings): kind and settings for the next one, the one being drawn, the selected one
+		pathKind: "road", areaKind: "forest", opts: {...DTShapes.DEFAULTS}, draft: null, shp: -1, lastClick: 0, hf: null};
+	const SH = DTShapes;
 
 	/* ---------------- library list ---------------- */
 
@@ -95,7 +98,9 @@
 	}
 	async function open (m) {
 		if (dirty && map && !confirm("Discard the changes to the current map?")) return;
-		map = JSON.parse(JSON.stringify(m)); map.props = map.props || []; map.partySpawns = map.partySpawns || [];
+		map = JSON.parse(JSON.stringify(m)); map.props = map.props || []; map.partySpawns = map.partySpawns || []; map.shapes = map.shapes || [];
+		if (map.theme === "crypt") { ed.pathKind = "corridor"; ed.areaKind = "cave"; } else { ed.pathKind = "road"; ed.areaKind = "forest"; }
+		ed.shp = -1; ed.draft = null;
 		dirty = false; ed.sel = -1; ed.undo = []; ed.redo = [];
 		history.replaceState(null, "", `?map=${encodeURIComponent(map.id)}${back ? `&back=${encodeURIComponent(back)}` : ""}`);
 		fit(); await rebuild(); renderTools(); refreshList();
@@ -107,9 +112,9 @@
 
 	/* ---------------- editing ---------------- */
 
-	const snapshot = () => JSON.stringify({tiles: map.tiles, props: map.props, partySpawns: map.partySpawns, w: map.w, h: map.h});
+	const snapshot = () => JSON.stringify({tiles: map.tiles, props: map.props, partySpawns: map.partySpawns, shapes: map.shapes, w: map.w, h: map.h});
 	function remember () { ed.undo.push(snapshot()); if (ed.undo.length > 60) ed.undo.shift(); ed.redo = []; }
-	function restore (snap) { Object.assign(map, JSON.parse(snap)); dirty = true; ed.sel = -1; rebuild(); renderTools(); }
+	function restore (snap) { Object.assign(map, {shapes: []}, JSON.parse(snap)); dirty = true; ed.sel = -1; ed.shp = -1; ed.draft = null; rebuild(); renderTools(); }
 	function undo () { if (!ed.undo.length) return; ed.redo.push(snapshot()); restore(ed.undo.pop()); }
 	function redo () { if (!ed.redo.length) return; ed.undo.push(snapshot()); restore(ed.redo.pop()); }
 
@@ -349,6 +354,7 @@
 			ctx.strokeStyle = "#7fb2ee"; ctx.lineWidth = 2; ctx.strokeRect(X(x) + 2, Y(y) + 2, s - 4, s - 4);
 			ctx.fillStyle = "#cfe3ff"; ctx.font = `bold ${Math.max(9, s * .35)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("P", X(x + .5), Y(y + .5));
 		}
+		drawShapes(X, Y);
 		// selected picture
 		if (ed.sel >= 0 && map.props[ed.sel]) {
 			const p = map.props[ed.sel]; const [cx, cy] = centerOf(p);
@@ -368,7 +374,7 @@
 				ctx.fillStyle = "rgba(16,13,10,.85)"; ctx.fillRect(tx - 5, ty - 10, tw + 10, 20); ctx.fillStyle = "#ffd36b"; ctx.fillText(label, tx, ty);
 			}
 		}
-		if (!ed.hover) return;
+		if (!ed.hover || isShapeTool()) return;
 		// preview of what the tool will do
 		const [hx, hy] = ed.hover;
 		const cells = (list, fillC, line) => { ctx.fillStyle = fillC; for (const [x, y] of list) if (inside(x, y)) ctx.fillRect(X(x), Y(y), s, s); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.5; for (const [x, y] of list) if (inside(x, y)) ctx.strokeRect(X(x) + .5, Y(y) + .5, s - 1, s - 1); } };
@@ -402,6 +408,90 @@
 	}
 	let paletteImg = null;
 
+	/* ---------------- paths and areas ---------------- */
+
+	const isShapeTool = () => ed.tool === "path" || ed.tool === "area";
+	const shapeType = () => ed.tool === "path" ? "path" : "area";
+	const curKind = () => ed.tool === "path" ? ed.pathKind : ed.areaKind;
+	const selShape = () => isShapeTool() ? map?.shapes[ed.shp] || null : null;
+	const snapPt = (c, free) => free ? [Math.round(c.fx * 8) / 8, Math.round(c.fy * 8) / 8] : [Math.round(c.fx * 2) / 2, Math.round(c.fy * 2) / 2];
+	const handleR = () => Math.max(.3, 9 / view.s);
+	const shapeOpts = kind => { const o = {}; for (const k of SH.USES[kind] || []) o[k] = ed.opts[k]; return o; };
+	function finishDraft () {
+		const d = ed.draft; if (!d) return;
+		ed.draft = null;
+		if (d.pts.length < (d.type === "area" ? 3 : 2)) { toast(d.type === "area" ? "An area needs at least three points" : "A path needs at least two points"); renderTools(); draw(); return; }
+		remember();
+		const sh = {id: uid(), type: d.type, kind: d.kind, pts: d.pts, seed: 1 + Math.floor(Math.random() * 9999), ...shapeOpts(d.kind)};
+		map.shapes.push(sh); SH.stamp(map, sh);
+		ed.shp = map.shapes.length - 1; dirty = true; rebuild(); renderTools();
+	}
+	let shapeT = 0;
+	/** the selected shape changed: redo it (and the shapes drawn after it) */
+	function reshape (now) {
+		const i = ed.shp; if (i < 0 || !map.shapes[i]) return;
+		const go = () => { shapeT = 0; SH.reapply(map, i); dirty = true; rebuildSoon(); };
+		if (now) { cancelAnimationFrame(shapeT); go(); } else if (!shapeT) shapeT = requestAnimationFrame(go);
+	}
+	function editShape (fn) { const sh = map.shapes[ed.shp]; if (!sh) return; remember(); fn(sh); reshape(true); renderTools(); }
+	function deleteShape (keep) {
+		if (ed.shp < 0) return; remember();
+		if (keep) map.shapes.splice(ed.shp, 1); else SH.remove(map, ed.shp);
+		ed.shp = -1; dirty = true; rebuild(); renderTools();
+	}
+	function shapeDown (e, c) {
+		const now = Date.now(); const dbl = now - ed.lastClick < 320; ed.lastClick = now;
+		if (ed.draft) {
+			const pt = snapPt(c, e.altKey); const P = ed.draft.pts; const last = P[P.length - 1];
+			if (dbl && last && Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 1) { finishDraft(); return; }
+			if (ed.draft.type === "area" && P.length >= 3 && Math.hypot(c.fx - P[0][0], c.fy - P[0][1]) < handleR() * 1.5) { finishDraft(); return; }
+			if (!last || last[0] !== pt[0] || last[1] !== pt[1]) P.push(pt);
+			renderTools(); draw(); return;
+		}
+		const type = shapeType(); const sh = selShape(); const R = handleR();
+		if (sh) {
+			const hi = sh.pts.findIndex(q => Math.hypot(c.fx - q[0], c.fy - q[1]) < R);
+			if (hi >= 0) {
+				if (e.altKey) { if (sh.pts.length > (sh.type === "area" ? 3 : 2)) editShape(x => x.pts.splice(hi, 1)); else toast("It needs these points: delete the whole shape instead"); return; }
+				remember(); ed.drag = {handle: hi}; return;
+			}
+			if (SH.hit(sh, c.fx, c.fy) < Math.max(.35, R)) {
+				// a click on the line adds a point there, ready to drag
+				let bi = 0, bd = Infinity; const n = sh.pts.length; const segs = sh.type === "area" ? n : n - 1;
+				for (let i = 0; i < segs; i++) { const a = sh.pts[i], b = sh.pts[(i + 1) % n]; const dx = b[0] - a[0], dy = b[1] - a[1]; const l = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((c.fx - a[0]) * dx + (c.fy - a[1]) * dy) / l)); const d = Math.hypot(c.fx - a[0] - t * dx, c.fy - a[1] - t * dy); if (d < bd) { bd = d; bi = i; } }
+				remember(); sh.pts.splice(bi + 1, 0, snapPt(c, e.altKey)); ed.drag = {handle: bi + 1}; reshape(true); draw(); return;
+			}
+		}
+		// another shape of this kind under the click: select it
+		for (let i = map.shapes.length - 1; i >= 0; i--) {
+			const o = map.shapes[i]; if (o.type !== type) continue;
+			if (SH.hit(o, c.fx, c.fy) < Math.max(.35, R)) { ed.shp = i; renderTools(); draw(); return; }
+		}
+		if (sh) { ed.shp = -1; renderTools(); draw(); return; }      // first click on empty ground: let go of the selection
+		if (c.x < -1 || c.y < -1 || c.x > map.w || c.y > map.h) return;
+		ed.draft = {type, kind: curKind(), pts: [snapPt(c, e.altKey)]};
+		renderTools(); draw();
+	}
+	/** outlines of the shapes, the selected one with its points, the one being drawn */
+	function drawShapes (X, Y) {
+		if (!isShapeTool()) return;
+		const line = (pts, closed) => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))); if (closed) ctx.closePath(); };
+		map.shapes.forEach((sh, i) => {
+			const mine = sh.type === shapeType(); const on = i === ed.shp && mine;
+			line(SH.outline(sh), sh.type === "area");
+			ctx.setLineDash(on ? [] : [6, 5]); ctx.lineWidth = on ? 2.5 : 1.5;
+			ctx.strokeStyle = on ? "#ffd36b" : mine ? "rgba(255,230,170,.75)" : "rgba(255,255,255,.25)"; ctx.stroke(); ctx.setLineDash([]);
+			if (on) for (const [x, y] of sh.pts) { ctx.beginPath(); ctx.arc(X(x), Y(y), 6, 0, 7); ctx.fillStyle = "#1a140c"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#ffd36b"; ctx.stroke(); }
+		});
+		if (ed.draft) {
+			const P = ed.hf ? [...ed.draft.pts, snapPt({fx: ed.hf[0], fy: ed.hf[1]}, false)] : ed.draft.pts;
+			line(P, ed.draft.type === "area" && P.length > 2);
+			ctx.strokeStyle = "#ffd36b"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+			if (ed.draft.type === "area" && P.length > 2) { ctx.fillStyle = "rgba(255,211,107,.12)"; ctx.fill(); }
+			ed.draft.pts.forEach(([x, y], i) => { ctx.beginPath(); ctx.arc(X(x), Y(y), i === 0 && ed.draft.type === "area" ? 7 : 5, 0, 7); ctx.fillStyle = i === 0 ? "#ffd36b" : "#1a140c"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#ffd36b"; ctx.stroke(); });
+		}
+	}
+
 	/* ---------------- mouse and keys ---------------- */
 
 	const cellOf = e => { const r = cv.getBoundingClientRect(); const fx = (e.clientX - r.left - view.ox) / view.s; const fy = (e.clientY - r.top - view.oy) / view.s; return {fx, fy, x: Math.floor(fx), y: Math.floor(fy)}; };
@@ -418,6 +508,7 @@
 		else if (t === "wall") { ed.drag = ed.wallMode === "free" ? {wallFree: true} : {from: [c.x, c.y], free: e.shiftKey}; if (ed.wallMode === "free") wallStrokeTo(c); }
 		else if (t === "bucket") bucket(c.x, c.y, ed.t);
 		else if (t === "door") placeDoor(c);
+		else if (t === "path" || t === "area") shapeDown(e, c);
 		else if (t === "pick") { const tt = tileAt(c.x, c.y); if (tt != null) { ed.t = tt; ed.tool = ed.prevPaint || "brush"; ed.folder = "paint"; toast(`Picked: ${(DTMap.TERRAIN.find(x => x[0] === tt) || [, tt])[1]}`); renderTools(); draw(); } }
 		else if (t === "spawn") {
 			if (!inside(c.x, c.y)) return;
@@ -450,8 +541,9 @@
 	window.addEventListener("mousemove", e => {
 		if (!map) return;
 		const c = cellOf(e);
-		const nh = [c.x, c.y];
+		const nh = [c.x, c.y]; ed.hf = [c.fx, c.fy];
 		if (!ed.hover || ed.hover[0] !== nh[0] || ed.hover[1] !== nh[1]) { ed.hover = nh; draw(); }
+		else if (ed.draft) draw();
 		if (!ed.drag) return;
 		if (ed.drag.pan) { view.ox = ed.drag.ox + e.clientX - ed.drag.x; view.oy = ed.drag.oy + e.clientY - ed.drag.y; draw(); return; }
 		if (ed.drag.from && ed.tool === "wall") ed.drag.free = e.shiftKey;
@@ -459,6 +551,11 @@
 		if (ed.drag.scatter) scatterTo(c);
 		if (ed.drag.wallFree) wallStrokeTo(c);
 		if (ed.drag.asset) assetStrokeTo(c);
+		if (ed.drag.handle != null) {
+			const sh = map.shapes[ed.shp]; if (!sh) return;
+			const pt = snapPt(c, e.altKey); const old = sh.pts[ed.drag.handle];
+			if (old[0] !== pt[0] || old[1] !== pt[1]) { sh.pts[ed.drag.handle] = pt; reshape(); draw(); }
+		}
 		if (ed.drag.rotate && map.props[ed.sel]) {
 			// any angle; Shift: steps of 15°
 			const p = map.props[ed.sel]; const [cx, cy] = centerOf(p);
@@ -488,6 +585,7 @@
 			else if (ed.tool === "room") room(d.from, b);
 			else if (ed.tool === "wall") wallLine(d.from, wallEnd(d.from, c, e.shiftKey));
 		}
+		if (d?.handle != null && map) reshape(true);
 		if (d && !d.pan) renderTools();
 		ed.drag = null; draw();
 	});
@@ -504,6 +602,13 @@
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+		if (map && isShapeTool() && !e.ctrlKey && !e.metaKey) {
+			if (ed.draft && e.key === "Enter") { e.preventDefault(); finishDraft(); return; }
+			if (ed.draft && e.key === "Escape") { ed.draft = null; renderTools(); draw(); return; }
+			if (ed.draft && e.key === "Backspace") { e.preventDefault(); ed.draft.pts.pop(); if (!ed.draft.pts.length) ed.draft = null; renderTools(); draw(); return; }
+			if (!ed.draft && ed.shp >= 0 && e.key === "Escape") { ed.shp = -1; renderTools(); draw(); return; }
+			if (!ed.draft && ed.shp >= 0 && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); deleteShape(); return; }
+		}
 		if (!map || e.ctrlKey || e.metaKey || e.altKey) return;
 		const p = map.props[ed.sel];
 		if (p && (e.key === "Delete" || e.key === "Backspace")) { remember(); map.props.splice(ed.sel, 1); ed.sel = -1; dirty = true; rebuild(); renderTools(); return; }
@@ -537,6 +642,9 @@
 			["asset", "Asset brush", "a", "Pictures from the art pack, by folder: click to place, drag to lay more"],
 			["prop", "Search", "p", "Find a picture by name"],
 			["select", "Move", "v", "Select, move, turn and resize pictures"]]],
+		["shapes", "Shapes", [
+			["path", "Path", "t", "Click the points of a line, double-click to finish: roads, rivers, walls with towers, lines of trees… fill themselves"],
+			["area", "Area", "z", "Click around an outline and close it: forests, lakes, marshes, rubble, buildings… fill themselves"]]],
 		["mark", "Markers", [
 			["spawn", "Party start", "s", "Where the heroes stand at the start"]]],
 	];
@@ -544,6 +652,8 @@
 	const folderOf = id => (FOLDERS.find(([, , list]) => list.some(x => x[0] === id)) || FOLDERS[0])[0];
 	const PAINTS = ["brush", "line", "rect", "ellipse", "bucket", "scatter"];
 	function setTool (id) {
+		if (ed.draft && id !== ed.tool) finishDraft();
+		if (id !== ed.tool) ed.shp = -1;
 		if (PAINTS.includes(ed.tool)) ed.prevPaint = ed.tool;
 		ed.tool = id; ed.folder = folderOf(id); ed.drag = null;
 		if (id === "scatter" && !["x", "T", "r", "p", "c", "~", ","].includes(ed.t)) ed.t = map?.theme === "crypt" ? "r" : "x";
@@ -653,6 +763,7 @@
 			t === "scatter" ? [h("div", {class: "mfield"}, "Density"), seg([[.1, "Sparse"], [.25, "Some"], [.5, "Many"]], ed.density, v => { ed.density = v; renderTools(); }),
 				h("div", {class: "mpanel__note"}, "Walls and doors are never covered.")] : null,
 			grounds()];
+		else if (t === "path" || t === "area") body = shapePanel(head, seg, check);
 		else if (t === "pick") body = [head("Eyedropper", "Click a square: its ground becomes the brush's, and the last paint tool comes back.")];
 		else if (t === "wall") body = [head("Wall", "Built one square thick and without gaps, also across corners; doors already in it stay."),
 			h("div", {class: "mfield"}, "Mode"), seg([["straight", "Straight line"], ["free", "Freehand"]], ed.wallMode, v => { ed.wallMode = v; renderTools(); }),
@@ -712,6 +823,40 @@
 					h("button", {class: "mbtn mbtn--danger", on: {click: () => { remember(); map.props.splice(ed.sel, 1); ed.sel = -1; dirty = true; rebuild(); renderTools(); }}}, "Delete")),
 				h("div", {class: "mpanel__note"}, "Drag to move (Alt: free placement) · dot above: turn it (Shift: 15° steps) · corner square: resize it (Shift: width and height apart) · Q / E 90° · , / . 1° · + / − 10% · Del delete")] : null] : null;
 		fill(box, body, selBox);
+	}
+
+	/** the right panel of the Path and Area tools */
+	function shapePanel (head, seg, check) {
+		const isPath = ed.tool === "path"; const sh = selShape(); const LIST = isPath ? SH.PATHS : SH.AREAS;
+		const kind = sh ? sh.kind : curKind();
+		const val = k => sh ? (sh[k] ?? SH.DEFAULTS[k]) : ed.opts[k];
+		const setOpt = (k, v) => { ed.opts[k] = v; if (sh) editShape(x => { x[k] = v; }); else renderTools(); };
+		const setKind = k => {
+			if (isPath) ed.pathKind = k; else ed.areaKind = k;
+			if (sh) editShape(x => { x.kind = k; for (const o of SH.USES[k] || []) if (x[o] == null) x[o] = ed.opts[o]; });
+			else { if (ed.draft) ed.draft.kind = k; renderTools(); }
+		};
+		const uses = SH.USES[kind] || [];
+		const n = map.shapes.filter(x => x.type === (isPath ? "path" : "area")).length;
+		return [
+			head(sh ? `${isPath ? "Path" : "Area"}: ${LIST.find(k => k[0] === kind)?.[1] || kind}` : isPath ? "Path" : "Area",
+				ed.draft ? `Drawing: ${ed.draft.pts.length} point${ed.draft.pts.length === 1 ? "" : "s"}. ${isPath ? "Double-click or Enter to finish" : "Click the first point, double-click or Enter to close it"} · Backspace: remove the last point · Esc: cancel`
+				: sh ? "Drag the points to reshape it · click the line to add a point · Alt+click a point to remove it · the squares follow"
+				: isPath ? "Click to put down the points of a line, double-click to finish: the squares along it fill themselves." : "Click around an outline and close it: the squares inside fill themselves."),
+			ed.draft ? h("div", {class: "mbtns"}, h("button", {class: "mbtn mbtn--gold", on: {click: finishDraft}}, "Finish"), h("button", {class: "mbtn mbtn--ghost", on: {click: () => { ed.draft = null; renderTools(); draw(); }}}, "Cancel")) : null,
+			h("div", {class: "mfield"}, "Kind"),
+			h("div", {class: "skinds"}, LIST.map(([k, name, what]) => h("button", {class: `skind ${kind === k ? "on" : ""}`, title: what, on: {click: () => setKind(k)}}, h("b", null, name), h("small", null, what)))),
+			uses.includes("width") ? [h("div", {class: "mfield"}, "Width"), seg([[1, "1"], [2, "2"], [3, "3"], [4, "4"]], val("width"), v => setOpt("width", v))] : null,
+			uses.includes("density") ? [h("div", {class: "mfield"}, "Density"), seg([[.3, "Sparse"], [.55, "Normal"], [.8, "Thick"], [1, "Full"]], val("density"), v => setOpt("density", v))] : null,
+			uses.includes("spacing") ? [h("div", {class: "mfield"}, "A tower every"), seg([[4, "4 sq."], [6, "6"], [8, "8"], [12, "12"]], val("spacing"), v => setOpt("spacing", v))] : null,
+			uses.includes("floor") ? [h("div", {class: "mfield"}, "Floor"), seg([["=", "Wood"], [".", "Stone"], [",", "Earth"]], val("floor"), v => setOpt("floor", v))] : null,
+			uses.includes("furnish") ? check("Furniture along the walls (half cover)", !!val("furnish"), v => setOpt("furnish", v)) : null,
+			sh ? h("div", {class: "mbtns"},
+				h("button", {class: "mbtn mbtn--ghost", title: "Same shape, new random details", on: {click: () => editShape(x => { x.seed = 1 + Math.floor(Math.random() * 9999); })}}, "Reroll"),
+				h("button", {class: "mbtn mbtn--ghost", title: "Forget the shape and keep the squares as they are, to paint them by hand", on: {click: () => deleteShape(true)}}, "Keep as painted"),
+				h("button", {class: "mbtn mbtn--danger", title: "Remove it and give back what was under it", on: {click: () => deleteShape()}}, "Delete")) : null,
+			h("div", {class: "mpanel__note"}, `${n} ${isPath ? "path" : "area"}${n === 1 ? "" : "s"} on this map. Points snap to half squares (hold Alt for free placement). Later shapes are drawn over earlier ones; squares you paint by hand over a shape stay yours.`),
+		];
 	}
 
 	/* ---------------- start ---------------- */
